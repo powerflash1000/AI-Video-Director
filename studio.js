@@ -1,8 +1,19 @@
 'use strict'
 const scene = (name='مشهد جديد',shot='',motion='',sound='',caption='') => ({name,shot,motion,sound,caption})
+const oldChrono='Chrono, a thin black stick figure with a round white head, thick black outline, no mouth, short amber scarf and cyan band on the left wrist.'
+const chrono='Chrono, a thin black stick figure with a round white head, thick black outline, two black dot eyes, a two-tailed orange scarf and a black band with a glowing cyan strip on the left wrist only. Neutral face has no mouth. For shock use raised brows and a small O-shaped mouth. For determination use angled brows.'
+const fallingClock='The clock drops with rain and debris. Chrono looks up in shock and raises his arms. His left wristband flashes cyan just before impact. End before contact.'
+function updatePilot(p){
+  if(p.title==='آخر ثانية' && p.character===oldChrono){
+    p.character=chrono
+    const first=p.scenes[0]
+    if(first.name==='سقوط الساعة' && first.motion==='Tilt up as the clock drops towards him.') first.motion=fallingClock
+  }
+  return p
+}
 function pilot(){
-  return {title:'آخر ثانية',idea:'بطل بيجمّد الزمن ويكتشف إن فيه حد تاني بيتحكم فيه.',character:'Chrono, a thin black stick figure with a round white head, thick black outline, no mouth, short amber scarf and cyan band on the left wrist.',scenes:[
-    scene('سقوط الساعة','Chrono looks up in shock in a grey alley under a giant falling clock.','Tilt up as the clock drops towards him.','دقات بطيئة وأزيز معدن'),
+  return {title:'آخر ثانية',idea:'بطل بيجمّد الزمن ويكتشف إن فيه حد تاني بيتحكم فيه.',character:chrono,scenes:[
+    scene('سقوط الساعة','Chrono looks up in shock in a grey alley under a giant falling clock.',fallingClock,'دقات بطيئة وأزيز معدن'),
     scene('تجميد الزمن','Close shot of Chrono raising his left wrist under the clock.','Pulse cyan light from the band and freeze the clock midair.','شحنة طاقة ثم صمت'),
     scene('القفزة','Chrono leaps across a blue-grey street. Only suspended rain and tiny floating pebbles in the background.','Track his leap and flowing scarf. Keep rain and pebbles frozen.','خطوات وهواء الوشاح'),
     scene('سيد الوقت','Chrono faces the Timekeeper, a crimson silhouette holding a red pocket watch in the upper third.','Reveal the silhouette slowly. Flash the watch at 1.5 seconds.','تكة ساعة جيب بصدى','مش لوحدك في الثانية دي...'),
@@ -18,7 +29,7 @@ function plan(p){
   return {title:p.title,idea:p.idea,character:p.character,width:1080,height:1920,fps:24,duration:p.scenes.length*6,scenes:p.scenes.map((s,i)=>{
     const start=i*6, review=reviews.get(s)
     const imagePrompt=`Vertical 9:16 cinematic 2D. Match the supplied character reference. ${p.character} ${s.shot} Keep bottom 20% clear. No text or watermark.`
-    return {...s,start,end:start+6,duration:6,overlay:s.caption.trim()?{text:s.caption,start:start+1.5,end:start+5.5,yPercent:32}:null,imagePrompt,approved:ready(s),scores:review?.scores||null,animationPrompt:ready(s)&&s.motion.trim()?`Animate the approved frame in 9:16. Preserve ${p.character} ${s.motion} Complete action within 6 seconds. No captions.`:null}
+    return {...s,start,end:start+6,duration:6,overlay:s.caption.trim()?{text:s.caption,start:start+1.5,end:start+5.5,yPercent:32}:null,imagePrompt,approved:ready(s),scores:review?.scores||null,animationPrompt:ready(s)&&s.motion.trim()?`Animate the approved frame in 9:16. Preserve ${p.character} ${s.motion} Complete action within 6 seconds. Keep the bottom 20% clear throughout. No extra limbs, mirrored accessories or captions.`:null}
   })}
 }
 if(typeof document!=='undefined') mount()
@@ -27,7 +38,7 @@ function mount(){
   let projects=[pilot()], index=0, current=0, animation=false
   try{
     const saved=JSON.parse(localStorage.getItem(key))
-    if(Array.isArray(saved)&&saved.length&&saved.every(p=>p?.scenes?.length&&Array.isArray(p.scenes)&&p.scenes.every(s=>Object.keys(scene()).every(k=>typeof s?.[k]==='string')))) projects=saved
+    if(Array.isArray(saved)&&saved.length&&saved.every(p=>p?.scenes?.length&&Array.isArray(p.scenes)&&p.scenes.every(s=>Object.keys(scene()).every(k=>typeof s?.[k]==='string')))) projects=saved.map(updatePilot)
   }catch{$('status').textContent='تعذّر فتح الحفظ المحلي'}
   const project=()=>projects[index], active=()=>project().scenes[current]
   function save(){
