@@ -32,6 +32,24 @@ function plan(p){
     return {...s,start,end:start+6,duration:6,overlay:s.caption.trim()?{text:s.caption,start:start+1.5,end:start+5.5,yPercent:32}:null,imagePrompt,approved:ready(s),scores:review?.scores||null,animationPrompt:ready(s)&&s.motion.trim()?`Animate the approved frame in 9:16. Preserve ${p.character} ${s.motion} Complete action within 6 seconds. Keep the bottom 20% clear throughout. No extra limbs, mirrored accessories or captions.`:null}
   })}
 }
+function filmScript(data){
+  const idea=String(data.idea||'').trim()
+  const defined=data.scenes.some(s=>s.shot.trim()||s.motion.trim()||s.caption.trim()||s.sound.trim())
+  if(!defined&&!idea)return ''
+  const scenes=defined?data.scenes.map((s,i)=>[
+    `${s.start}-${s.end}s | ${i+1}. ${s.name}`,
+    s.shot.trim(),s.motion.trim(),
+    !s.shot.trim()&&!s.motion.trim()?'Develop a connecting shot from the story and scene title.':'',
+    s.sound.trim()&&`SFX: ${s.sound.trim()}`,
+    s.overlay&&`Arabic overlay only at ${s.overlay.start}-${s.overlay.end}s from film start, centered at ${s.overlay.yPercent}% from top: ${s.overlay.text}`
+  ].filter(Boolean).join('\n')).join('\n\n'):'Develop five connected 6-second shots from this idea: hook, complication, action, reveal, payoff. Invent consistent characters and synchronized effects.'
+  return [
+    `Create one ${defined?data.duration:30}-second vertical 9:16 cinematic 2D short, ${data.width}x${data.height}, ${data.fps} fps.`,
+    data.title&&`Working title: ${data.title}`,idea&&`Story: ${idea}`,
+    data.character&&`Character continuity: ${data.character}`,
+    'Match poses and screen direction across cuts. Keep key action above the bottom 20%. Sound effects only. No narration, dialogue, music or visible text except specified overlays. Never render shot labels.',scenes
+  ].filter(Boolean).join('\n\n')
+}
 if(typeof document!=='undefined') mount()
 function mount(){
   const $=id=>document.getElementById(id), key='avd.studio.v1'
@@ -59,6 +77,11 @@ function mount(){
   })
   function refresh(){
     const p=project(),s=active(),r=reviews.get(s),data=plan(p),item=data.scenes[current]
+    const script=filmScript(data)
+    if($('filmText').value!==script)$('filmStatus').textContent=''
+    $('filmText').value=script
+    $('filmInfo').textContent=!script?'اكتب الفكرة في «المشروع والشخصية» أو ضيف تفاصيل المشاهد.':data.scenes.some(v=>v.shot.trim()||v.motion.trim()||v.caption.trim()||v.sound.trim())?`${data.scenes.length} مشاهد · ${data.duration} ثانية · من غير رفع صور`:'المولّد هيقسّم الفكرة لـ ٥ مشاهد في ٣٠ ثانية'
+    for(const id of ['filmCopy','filmShare','filmSave'])$(id).disabled=!script
     $('heading').textContent=p.title||'مشروع من غير اسم'
     $('stats').textContent=`${data.duration} ثانية · 9:16 · 1080×1920 · 24 fps`
     $('projects').replaceChildren(...projects.map((v,i)=>new Option(v.title||'بدون اسم',i,false,i===index)))
@@ -115,6 +138,21 @@ function mount(){
   $('still').onclick=()=>{animation=false;refresh()}
   $('animate').onclick=()=>{animation=true;refresh()}
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('prompt').value);$('status').textContent='اتنسخ'}catch{$('prompt').select();$('status').textContent='اضغط Ctrl+C للنسخ'}}
+  const filmMessage=text=>{$('filmStatus').textContent=text}
+  $('filmCopy').onclick=async()=>{
+    try{await navigator.clipboard.writeText($('filmText').value);filmMessage('اتنسخ السكريبت كله. الصقه مرة واحدة في أداة التوليد.')}
+    catch{$('filmDetails').open=true;$('filmText').focus();$('filmText').select();filmMessage('النص متحدد، اضغط Ctrl+C للنسخ')}
+  }
+  $('filmShare').hidden=typeof navigator.share!=='function'
+  $('filmShare').onclick=async()=>{
+    try{await navigator.share({title:project().title,text:$('filmText').value});filmMessage('اتفتح طلب المشاركة')}
+    catch(e){filmMessage(e.name==='AbortError'?'اتلغت المشاركة':'المشاركة مش متاحة، استخدم النسخ أو تنزيل النص')}
+  }
+  $('filmSave').onclick=()=>{
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(new Blob([$('filmText').value],{type:'text/plain;charset=utf-8'}))
+    a.download='film-script.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+  }
   $('download').onclick=()=>{
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(plan(project()),null,2)],{type:'application/json'}));a.download='production-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
   }
